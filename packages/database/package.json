@@ -1,0 +1,36 @@
+{
+  "name": "@payvo/database",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "db:generate": "prisma generate",
+    "db:migrate:dev": "prisma migrate dev --name",
+    "db:migrate:test": "dotenv -e .env.test -- prisma migrate deploy",
+    "db:status:dev": "prisma migrate status",
+    "db:status:test": "dotenv -e .env.test -- prisma migrate status",
+    "dev": "tsc -w",
+    "build": "pnpm db:generate && tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "prisma": "^7.10.1"
+  },
+  "dependencies": {
+    "@payvo/config": "workspace:*",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "pg": "^8.23.1"
+  }
+}
