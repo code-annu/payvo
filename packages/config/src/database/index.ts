@@ -1,1 +1,0 @@
-export  {databaseConfig} from "./database.js"
