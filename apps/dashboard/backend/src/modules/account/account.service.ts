@@ -39,9 +39,8 @@ export class AccountService {
     userId: string,
     input: UpdateUserProfileInput,
   ): Promise<UserProfileOutput> {
-    const existingProfile = await this.accountRepository.findProfileByUserId(
-      userId,
-    );
+    const existingProfile =
+      await this.accountRepository.findProfileByUserId(userId);
     if (!existingProfile) throw new ProfileNotFoundError();
 
     return this.accountRepository.updateProfile(userId, input);

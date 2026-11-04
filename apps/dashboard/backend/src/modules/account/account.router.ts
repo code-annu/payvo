@@ -35,5 +35,10 @@ export class AccountRouter {
       validateRequest(UpdateUserProfileSchema),
       controller.updateUserProfile,
     );
+    this.router.delete(
+      "/",
+      authenticateMiddleware.handle,
+      controller.deleteAccount,
+    );
   }
 }

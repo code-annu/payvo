@@ -1,4 +1,5 @@
 import { prisma } from "@payvo/database";
+import type { TransactionClient } from "@payvo/database";
 import { injectable } from "inversify";
 import type {
   CreateUserProfileInput,
@@ -20,10 +21,15 @@ const profileSelect = {
 
 @injectable()
 export class AccountRepository {
+  async deleteProfile(userId: string, db: TransactionClient): Promise<void> {
+    await db.userProfile.deleteMany({ where: { userId } });
+  }
+
   async findProfileByUserId(
     userId: string,
+    db: TransactionClient = prisma,
   ): Promise<{ userId: string } | null> {
-    return prisma.userProfile.findUnique({
+    return db.userProfile.findUnique({
       where: { userId },
       select: { userId: true },
     });
