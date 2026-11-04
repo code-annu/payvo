@@ -42,6 +42,23 @@ describe("POST /api/auth/logout", () => {
     );
   });
 
+  it("clears the refresh token cookie after logout", async () => {
+    const authUser = await getAuthUser();
+
+    const response = await request(app)
+      .post("/api/auth/logout")
+      .set("Authorization", `Bearer ${authUser.accessToken.token}`)
+      .expect(200);
+
+    expect(response.headers["set-cookie"]).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /refreshToken=.*(?:Max-Age=0|Expires=Thu, 01 Jan 1970)/i,
+        ),
+      ]),
+    );
+  });
+
   it("rejects logout without an access token", async () => {
     const response = await request(app).post("/api/auth/logout").expect(401);
 
