@@ -30,4 +30,15 @@ export class UserRepository {
       select: { id: true },
     });
   }
+
+  async softDelete(
+    userId: string,
+    deletedAt: Date,
+    db: TransactionClient,
+  ): Promise<void> {
+    await db.user.update({
+      where: { id: userId, deletedAt: null },
+      data: { deletedAt },
+    });
+  }
 }

@@ -3,6 +3,21 @@ import { injectable } from "inversify";
 
 @injectable()
 export class SessionRepository {
+  async revokeUserSessions(
+    userId: string,
+    revokedAt: Date,
+    db: TransactionClient,
+  ): Promise<void> {
+    await db.userSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt },
+    });
+    await db.refreshToken.updateMany({
+      where: { session: { userId }, revokedAt: null },
+      data: { revokedAt },
+    });
+  }
+
   async revokeSession(sessionId: string, db: TransactionClient): Promise<void> {
     const revokedAt = new Date();
     await db.userSession.updateMany({
