@@ -5,6 +5,7 @@
   "scripts": {
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "docs:api": "node scripts/serve-api-docs.mjs",
     "build:packages": "pnpm --filter @payvo/config build && pnpm --filter @payvo/shared build && pnpm --filter @payvo/database build"
   },
   "keywords": [],

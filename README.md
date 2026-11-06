@@ -210,13 +210,13 @@ Two viewer pages load the same OpenAPI contract:
 - [Redoc](docs/api/redoc.html) presents the contract as a readable reference.
 - [API docs landing page](docs/api/index.html) links to both views and the YAML source.
 
-To view them locally, serve the repository's `docs/api` directory over HTTP (the pages load the YAML with `fetch`, so opening the HTML directly as a `file:` URL will not work):
+To view them locally, run this from the repository root:
 
 ```bash
-python -m http.server 8080 --directory docs/api
+pnpm docs:api
 ```
 
-Then open `http://localhost:8080/`. The viewer JavaScript and CSS load from public CDNs, so a network connection is needed to render the pages. The OpenAPI YAML remains the API contract; the viewers only display it.
+Open `http://127.0.0.1:8080/`. This command uses the Node.js runtime already required by the project and serves only the static files in `docs/api`; it adds no package dependency. Set `DOCS_PORT` to use another port. The viewer JavaScript and CSS load from public CDNs, so a network connection is needed to render the pages. The OpenAPI YAML remains the API contract; the viewers only display it.
 
 ### What OpenAPI, Swagger UI, and Redoc do
 
