@@ -1,0 +1,613 @@
+openapi: 3.1.0
+info:
+  title: Payvo Dashboard API
+  version: 1.0.0
+  description: >-
+    HTTP contract for the Payvo Dashboard backend. Access tokens are bearer JWTs.
+    Refresh tokens are opaque values set in the refreshToken cookie.
+servers:
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: Auth
+    description: Signup, login, token rotation, logout, and current-user operations.
+  - name: Account
+    description: Authenticated profile management and account deletion.
+paths:
+  /api/auth/signup:
+    post:
+      tags: [Auth]
+      operationId: signup
+      summary: Create an account
+      description: Creates the user and first session. The refresh token is returned in a cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+            example:
+              email: person@example.com
+              password: SecurePass1!
+      responses:
+        '201':
+          description: Account created.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenSuccess'
+              example:
+                success: true
+                message: Account created successfully
+                data:
+                  accessToken: eyJhbGciOiJI...
+                  expiresAt: '2026-12-26T10:15:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: An active account already uses this email.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: EMAIL_ALREADY_EXISTS
+                  message: An account with this email already exists
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log in
+      description: Verifies credentials and creates a new session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+            example:
+              email: person@example.com
+              password: SecurePass1!
+      responses:
+        '200':
+          description: Login succeeded.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenSuccess'
+              example:
+                success: true
+                message: Logged in successfully
+                data:
+                  accessToken: eyJhbGciOiJI...
+                  expiresAt: '2026-12-26T10:15:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Email or password is invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Invalid email or password
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/auth/rotate-token:
+    post:
+      tags: [Auth]
+      operationId: rotateRefreshToken
+      summary: Rotate a refresh token
+      description: Revokes the presented refresh token and sets its replacement in the cookie.
+      security:
+        - RefreshCookie: []
+      responses:
+        '200':
+          description: Refresh token rotated.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenSuccess'
+              example:
+                success: true
+                message: Tokens rotated successfully
+                data:
+                  accessToken: eyJhbGciOiJI...
+                  expiresAt: '2026-12-26T10:15:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Refresh token is unknown, revoked, expired, or belongs to an inactive session/account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidToken:
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_REFRESH_TOKEN
+                      message: Invalid refresh token
+                revokedToken:
+                  value:
+                    success: false
+                    error:
+                      code: REVOKED_REFRESH_TOKEN
+                      message: Refresh token has been revoked
+                expiredSession:
+                  value:
+                    success: false
+                    error:
+                      code: EXPIRED_SESSION
+                      message: Session has expired
+                revokedSession:
+                  value:
+                    success: false
+                    error:
+                      code: REVOKED_SESSION
+                      message: Session has been revoked
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Log out the current session
+      description: Revokes the session and its refresh tokens, then clears the refresh cookie.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Session revoked and cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearedRefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptySuccess'
+              example:
+                success: true
+                message: Logged out successfully
+                data: {}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the authenticated user
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Current user returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUserSuccess'
+              example:
+                success: true
+                message: Authenticated user retrieved successfully
+                data:
+                  email: person@example.com
+                  emailVerifiedAt: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/account/profile:
+    post:
+      tags: [Account]
+      operationId: createProfile
+      summary: Create the current user's profile
+      security:
+        - AccessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+            example:
+              fullname: Taylor Example
+              phoneNumber: '+15551234567'
+              companyName: Example Co
+              profilePictureUrl: https://example.com/avatar.png
+              preferredLanguageCode: en
+              preferredCurrencyCode: USD
+              theme: DARK
+      responses:
+        '201':
+          description: Profile created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: A profile already exists for this account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: PROFILE_ALREADY_EXISTS
+                  message: A profile for this account already exists
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Account]
+      operationId: getProfile
+      summary: Get the current user's profile
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Profile returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ProfileNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Account]
+      operationId: updateProfile
+      summary: Update the current user's profile
+      description: Supply at least one profile property. Unknown properties are rejected.
+      security:
+        - AccessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+            example:
+              fullname: Taylor A. Example
+              theme: SYSTEM
+      responses:
+        '200':
+          description: Profile updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ProfileNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/account:
+    delete:
+      tags: [Account]
+      operationId: deleteAccount
+      summary: Delete the authenticated user's account
+      description: >-
+        Requires an existing profile. Revokes all user sessions and refresh tokens,
+        soft deletes the user, hard deletes the profile, and clears the refresh cookie
+        in one transaction.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Account deleted and refresh cookie cleared.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearedRefreshTokenCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptySuccess'
+              example:
+                success: true
+                message: Account deleted successfully
+                data: {}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/ProfileNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    AccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token returned by signup, login, or refresh-token rotation.
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: refreshToken
+      description: Opaque refresh token set by signup/login and rotated by the refresh endpoint.
+  headers:
+    RefreshTokenCookie:
+      description: Refresh token cookie. Path is `/api/auth`; production also sets HttpOnly, Secure, and SameSite=Strict.
+      schema:
+        type: string
+      example: refreshToken=<opaque-token>; Path=/api/auth; SameSite=Lax
+    ClearedRefreshTokenCookie:
+      description: Expired refresh token cookie scoped to `/api/auth`.
+      schema:
+        type: string
+      example: refreshToken=; Path=/api/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT
+  responses:
+    BadRequest:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: BAD_REQUEST
+              message: Missing or invalid request body
+              details:
+                - message: Invalid email address
+                  field: [email]
+    Unauthorized:
+      description: Access token is missing, invalid, expired, or belongs to an inactive user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            missingToken:
+              value:
+                success: false
+                error:
+                  code: MISSING_ACCESS_TOKEN
+                  message: Authorization token is required
+            invalidToken:
+              value:
+                success: false
+                error:
+                  code: INVALID_ACCESS_TOKEN
+                  message: Invalid or expired access token
+    ProfileNotFound:
+      description: The authenticated user does not have a profile.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: PROFILE_NOT_FOUND
+              message: User profile not found
+    InternalServerError:
+      description: Unexpected database or server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: INTERNAL_SERVER
+              message: Something went wrong with database or server
+  schemas:
+    Credentials:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Trimmed and lowercased by shared validation.
+        password:
+          type: string
+          minLength: 8
+          description: Must contain uppercase, lowercase, number, and one of @$!%*?&#.
+    TokenData:
+      type: object
+      required: [accessToken, expiresAt]
+      properties:
+        accessToken:
+          type: string
+          description: Signed HS256 JWT.
+        expiresAt:
+          type: string
+          format: date-time
+    TokenSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TokenData'
+    EmptySuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          maxProperties: 0
+    CurrentUserSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          type: object
+          required: [email, emailVerifiedAt]
+          properties:
+            email:
+              type: string
+              format: email
+            emailVerifiedAt:
+              type: [string, 'null']
+              format: date-time
+    CreateProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [fullname, preferredLanguageCode, preferredCurrencyCode, theme]
+      properties:
+        fullname:
+          type: string
+          minLength: 3
+          maxLength: 120
+        phoneNumber:
+          type: [string, 'null']
+          maxLength: 20
+        companyName:
+          type: [string, 'null']
+          maxLength: 120
+        profilePictureUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+        preferredLanguageCode:
+          type: string
+          minLength: 1
+          maxLength: 10
+        preferredCurrencyCode:
+          type: string
+          minLength: 3
+          maxLength: 3
+        theme:
+          $ref: '#/components/schemas/UserTheme'
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        fullname:
+          type: string
+          minLength: 3
+          maxLength: 120
+        phoneNumber:
+          type: [string, 'null']
+          maxLength: 20
+        companyName:
+          type: [string, 'null']
+          maxLength: 120
+        profilePictureUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+        preferredLanguageCode:
+          type: string
+          minLength: 1
+          maxLength: 10
+        preferredCurrencyCode:
+          type: string
+          minLength: 3
+          maxLength: 3
+        theme:
+          $ref: '#/components/schemas/UserTheme'
+    UserTheme:
+      type: string
+      enum: [SYSTEM, LIGHT, DARK]
+    Profile:
+      type: object
+      required:
+        - userId
+        - fullname
+        - phoneNumber
+        - phoneVerifiedAt
+        - companyName
+        - profilePictureUrl
+        - preferredLanguageCode
+        - preferredCurrencyCode
+        - theme
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullname:
+          type: string
+        phoneNumber:
+          type: [string, 'null']
+        phoneVerifiedAt:
+          type: [string, 'null']
+          format: date-time
+        companyName:
+          type: [string, 'null']
+        profilePictureUrl:
+          type: [string, 'null']
+          format: uri
+        preferredLanguageCode:
+          type: string
+        preferredCurrencyCode:
+          type: string
+        theme:
+          $ref: '#/components/schemas/UserTheme'
+    ProfileSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Profile'
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          const: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              description: Optional structured validation or application error details.
