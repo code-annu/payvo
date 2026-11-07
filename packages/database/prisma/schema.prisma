@@ -22,6 +22,7 @@ model User {
 
   sessions     UserSession[]
   userProfiles UserProfile[]
+  merchants    Merchant[]
 
   @@map("users")
 }
@@ -66,19 +67,6 @@ model SupportedLanguage {
   @@map("supported_languages")
 }
 
-model SupportedCurrency {
-  code      String   @id @db.Char(3)
-  name      String   @db.VarChar(100)
-  minorUnit Int      @map("minor_unit") @db.SmallInt
-  isEnabled Boolean  @default(true) @map("is_enabled")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  profiles UserProfile[]
-
-  @@map("supported_currencies")
-}
-
 enum UserTheme {
   SYSTEM
   LIGHT
@@ -103,9 +91,32 @@ model UserProfile {
 
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   preferredLanguage SupportedLanguage @relation(fields: [preferredLanguageCode], references: [code], onDelete: Restrict)
-  preferredCurrency SupportedCurrency @relation(fields: [preferredCurrencyCode], references: [code], onDelete: Restrict)
 
   @@index([preferredLanguageCode])
   @@index([preferredCurrencyCode])
   @@map("user_profiles")
+}
+
+enum MerchantStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+
+  @@map("merchant_status")
+}
+
+model Merchant {
+  id        String         @id @default(uuid()) @db.Uuid
+  mid       String         @unique
+  userId    String         @map("user_id") @db.Uuid
+  closedAt  DateTime?      @map("closed_at") @db.Timestamptz(6)
+  status    MerchantStatus
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // apiKeys ApiKey[]
+
+  @@index([userId])
+  @@map("merchants")
 }

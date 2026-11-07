@@ -8,6 +8,7 @@
     "db:migrate:test": "dotenv -e .env.test -- prisma migrate deploy",
     "db:status:dev": "prisma migrate status",
     "db:status:test": "dotenv -e .env.test -- prisma migrate status",
+    "db:seed:dev": "dotenv -e .env -- tsx seed/seed.ts",
     "dev": "tsc -w",
     "build": "pnpm db:generate && tsc"
   },
