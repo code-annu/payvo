@@ -24,9 +24,6 @@ async function createProfile(userId: string) {
   await prisma.supportedLanguage.create({
     data: { code: "en", name: "English" },
   });
-  await prisma.supportedCurrency.create({
-    data: { code: "USD", name: "US Dollar", minorUnit: 2 },
-  });
   return prisma.userProfile.create({
     data: {
       userId,

@@ -27,9 +27,6 @@ describe("POST /api/account/profile", () => {
     await prisma.supportedLanguage.create({
       data: { code: "en", name: "English" },
     });
-    await prisma.supportedCurrency.create({
-      data: { code: "USD", name: "US Dollar", minorUnit: 2 },
-    });
   });
 
   it("creates and returns the authenticated user's profile", async () => {
