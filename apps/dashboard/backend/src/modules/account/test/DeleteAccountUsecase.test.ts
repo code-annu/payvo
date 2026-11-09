@@ -46,7 +46,7 @@ describe("DeleteAccountUsecase", () => {
       expect.any(Date),
       tx,
     );
-    const timestamp = revokeUserSessions.mock.calls[0][1];
+    const timestamp = revokeUserSessions.mock.calls[0]![1];
     expect(deleteUser).toHaveBeenCalledWith("user-id", timestamp, tx);
     expect(deleteProfile).toHaveBeenCalledWith("user-id", tx);
   });

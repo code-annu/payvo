@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ProfileAlreadyExistsError,
   ProfileNotFoundError,
-} from "./account.error.js";
-import { AccountService } from "./account.service.js";
-import type { AccountRepository } from "./repository/account.repository.js";
+} from "../account.error.js";
+import { AccountService } from "../account.service.js";
+import type { AccountRepository } from "../repository/account.repository.js";
 
 describe("AccountService", () => {
   const findProfileByUserId = vi.fn();
