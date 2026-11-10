@@ -4,6 +4,18 @@ import { StatusCode } from "@payvo/shared/http";
 export enum MerchantErrorCode {
   NOT_FOUND = "MERCHANT_NOT_FOUND",
   STATUS_CONFLICT = "MERCHANT_STATUS_CONFLICT",
+  INACTIVE = "INACTIVE_MERCHANT",
+}
+
+export class MerchantInactiveError extends AppError {
+  constructor() {
+    super({
+      code: MerchantErrorCode.INACTIVE,
+      message: "Merchant is not active",
+      statusCode: StatusCode.Error.CONFLICT,
+      details: { errorCode: MerchantErrorCode.INACTIVE },
+    });
+  }
 }
 
 export class MerchantNotFoundError extends AppError {
