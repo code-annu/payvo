@@ -20,6 +20,5 @@ export type UserProfileOutput = {
   companyName: string | null;
   profilePictureUrl: string | null;
   preferredLanguageCode: string;
-  preferredCurrencyCode: string;
   theme: "LIGHT" | "DARK" | "SYSTEM";
 };

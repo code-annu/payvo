@@ -25,7 +25,6 @@ describe("AccountService", () => {
     companyName: "Example Co",
     profilePictureUrl: null,
     preferredLanguageCode: "en",
-    preferredCurrencyCode: "USD",
     theme: "SYSTEM" as const,
   };
   const profile = { ...input, phoneVerifiedAt: null };

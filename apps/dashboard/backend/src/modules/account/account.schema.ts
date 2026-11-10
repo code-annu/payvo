@@ -13,10 +13,6 @@ export const CreateUserProfileSchema = {
       userProfileSchema.PreferredLanguageCodeSchema.nonempty(
         "preferred language code cannot be empty",
       ),
-    preferredCurrencyCode:
-      userProfileSchema.PreferredCurrencyCodeSchema.nonempty(
-        "preferred currency code cannot be empty",
-      ),
     theme: userProfileSchema.UserThemeSchema,
   }),
 };

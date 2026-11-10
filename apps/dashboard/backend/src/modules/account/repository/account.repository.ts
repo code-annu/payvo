@@ -15,7 +15,6 @@ const profileSelect = {
   companyName: true,
   profilePictureUrl: true,
   preferredLanguageCode: true,
-  preferredCurrencyCode: true,
   theme: true,
 } as const;
 
@@ -46,7 +45,6 @@ export class AccountRepository {
         companyName: input.companyName ?? null,
         profilePictureUrl: input.profilePictureUrl ?? null,
         preferredLanguageCode: input.preferredLanguageCode,
-        preferredCurrencyCode: input.preferredCurrencyCode,
         theme: input.theme,
       },
       select: profileSelect,
@@ -79,9 +77,6 @@ export class AccountRepository {
         }),
         ...(input.preferredLanguageCode !== undefined && {
           preferredLanguageCode: input.preferredLanguageCode,
-        }),
-        ...(input.preferredCurrencyCode !== undefined && {
-          preferredCurrencyCode: input.preferredCurrencyCode,
         }),
         ...(input.theme !== undefined && { theme: input.theme }),
       },
