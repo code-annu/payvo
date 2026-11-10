@@ -1,5 +1,3 @@
-export {
-  generateAlphaNumericId,
-  generateRandomCredentials,
-} from "./generate.js";
-export type { RandomCredentials } from "./generate.js";
+export { generateAlphaNumericId } from "./generate.js";
+export { generateApiKeyCredentials, hashApiKeySecret } from "./api-key.js";
+export type { ApiKeyCredentials } from "./api-key.js";
