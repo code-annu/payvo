@@ -83,7 +83,6 @@ model UserProfile {
   companyName           String?   @map("company_name") @db.VarChar(120)
   profilePictureUrl     String?   @map("profile_picture_url") @db.VarChar(2048)
   preferredLanguageCode String    @map("preferred_language_code") @db.VarChar(10)
-  preferredCurrencyCode String    @map("preferred_currency_code") @db.Char(3)
   theme                 UserTheme @default(SYSTEM)
   timezone              String    @default("UTC") @db.VarChar(64)
   createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -93,7 +92,6 @@ model UserProfile {
   preferredLanguage SupportedLanguage @relation(fields: [preferredLanguageCode], references: [code], onDelete: Restrict)
 
   @@index([preferredLanguageCode])
-  @@index([preferredCurrencyCode])
   @@map("user_profiles")
 }
 
@@ -114,9 +112,37 @@ model Merchant {
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // apiKeys ApiKey[]
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apiKeys ApiKey[]
 
   @@index([userId])
   @@map("merchants")
+}
+
+enum ApiKeyStatus {
+  ACTIVE
+  GRACE_PERIOD
+  REVOKED
+
+  @@map("api_key_status")
+}
+
+model ApiKey {
+  id          String       @id @default(uuid()) @db.Uuid
+  merchantId  String       @map("merchant_id") @db.Uuid
+  keyId       String       @map("key_id")
+  secretHash  String       @map("secret_hash") @db.VarChar(255)
+  status      ApiKeyStatus
+  graceEndsAt DateTime?    @map("grace_ends_at") @db.Timestamptz(6)
+  revokedAt   DateTime?    @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt  DateTime?    @map("last_used_at") @db.Timestamptz(6)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  merchant Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId])
+  // Prisma cannot represent a partial unique index for active API keys.
+  // Enforce one active key per merchant in migration SQL.
+  @@map("api_keys")
 }
