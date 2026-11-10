@@ -40,7 +40,6 @@ describe("POST /api/account/profile", () => {
         companyName: "Example Co",
         profilePictureUrl: "https://example.com/avatar.png",
         preferredLanguageCode: "en",
-        preferredCurrencyCode: "USD",
         theme: "DARK",
       })
       .expect(201);
@@ -56,7 +55,6 @@ describe("POST /api/account/profile", () => {
         companyName: "Example Co",
         profilePictureUrl: "https://example.com/avatar.png",
         preferredLanguageCode: "en",
-        preferredCurrencyCode: "USD",
         theme: "DARK",
       },
     });
@@ -68,7 +66,6 @@ describe("POST /api/account/profile", () => {
     const body = {
       fullname: "Taylor Example",
       preferredLanguageCode: "en",
-      preferredCurrencyCode: "USD",
       theme: "SYSTEM",
     };
 
@@ -111,8 +108,28 @@ describe("POST /api/account/profile", () => {
       .send({
         fullname: "Al",
         preferredLanguageCode: "en",
-        preferredCurrencyCode: "US",
         theme: "BLUE",
+      })
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      success: false,
+      error: { code: "BAD_REQUEST" },
+    });
+    expect(await prisma.userProfile.count()).toBe(0);
+  });
+
+  it("rejects country and currency codes from the profile request", async () => {
+    const authUser = await createAuthenticatedUser();
+    const response = await request(app)
+      .post("/api/account/profile")
+      .set("Authorization", `Bearer ${authUser.token}`)
+      .send({
+        fullname: "Taylor Example",
+        preferredLanguageCode: "en",
+        preferredCurrencyCode: "INR",
+        countryCode: "IN",
+        theme: "SYSTEM",
       })
       .expect(400);
 

@@ -32,7 +32,6 @@ async function createProfile(userId: string) {
       companyName: "Example Co",
       profilePictureUrl: "https://example.com/avatar.png",
       preferredLanguageCode: "en",
-      preferredCurrencyCode: "USD",
       theme: "DARK",
     },
   });
@@ -63,7 +62,6 @@ describe("GET /api/account/profile", () => {
         companyName: "Example Co",
         profilePictureUrl: "https://example.com/avatar.png",
         preferredLanguageCode: "en",
-        preferredCurrencyCode: "USD",
         theme: "DARK",
       },
     });

@@ -16,7 +16,6 @@ async function createProfile(userId: string) {
       userId,
       fullname: "Taylor Example",
       preferredLanguageCode: "en",
-      preferredCurrencyCode: "USD",
     },
   });
 }
