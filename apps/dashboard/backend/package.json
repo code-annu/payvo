@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "test:unit": "vitest",
-    "test:integration": "pnpm --filter @payvo/database db:migrate:test && dotenv -e .env.test -- pnpm exec vitest",
+    "test:integration": "pnpm --filter @payvo/database db:deploy:test && dotenv -e .env.test -- pnpm exec vitest",
     "dev": "tsx --watch src/server.ts",
     "build": "tsc && tsc-alias",
     "start": "node dist/server.js"

@@ -7,6 +7,7 @@ import { handleError } from "./core/middleware/error-handler.middleware.js";
 import { AuthRouter } from "./modules/auth/auth.module.js";
 import { AccountRouter } from "./modules/account/account.module.js";
 import { MerchantRouter } from "./modules/merchant/merchant.module.js";
+import { ApiKeyRouter } from "./modules/api-key/api-key.module.js";
 import container from "./core/di/container.js";
 import { serverConfig } from "@payvo/config/server";
 
@@ -37,6 +38,9 @@ app.use("/api/account", accountRouter.router);
 
 const merchantRouter = container.get(MerchantRouter);
 app.use("/api/merchants", merchantRouter.router);
+
+const apiKeyRouter = container.get(ApiKeyRouter);
+app.use("/api/merchants", apiKeyRouter.router);
 
 app.use(handleError);
 
