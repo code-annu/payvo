@@ -11,6 +11,7 @@ export default defineConfig(
       "**/test/**",
       "**/tests/**",
       "**/generated/**",
+      "scripts/**",
     ],
   },
   // 2. Apply recommended JS and TS rules

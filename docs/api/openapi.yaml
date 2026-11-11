@@ -13,6 +13,10 @@ tags:
     description: Signup, login, token rotation, logout, and current-user operations.
   - name: Account
     description: Authenticated profile management and account deletion.
+  - name: Merchant
+    description: Authenticated merchant creation and lifecycle management.
+  - name: ApiKey
+    description: API key generation and lifecycle management for active owned merchants.
 paths:
   /api/auth/signup:
     post:
@@ -239,7 +243,6 @@ paths:
               companyName: Example Co
               profilePictureUrl: https://example.com/avatar.png
               preferredLanguageCode: en
-              preferredCurrencyCode: USD
               theme: DARK
       responses:
         '201':
@@ -348,6 +351,357 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/merchants:
+    post:
+      tags: [Merchant]
+      operationId: createMerchant
+      summary: Create a merchant for the current user
+      description: Creates a merchant with active status. The authenticated user owns the merchant.
+      security:
+        - AccessToken: []
+      responses:
+        '201':
+          description: Merchant created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantSuccess'
+              example:
+                success: true
+                message: Merchant created successfully
+                data:
+                  id: 9819a5ee-3812-4f3d-b1cd-671d2567d410
+                  mid: Ab3dE5Gh7J
+                  userId: 99f1cae2-c3d9-4d08-afd8-1f8261d01a42
+                  closedAt: null
+                  status: ACTIVE
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Merchant]
+      operationId: getUserMerchants
+      summary: List the current user's merchants
+      description: Returns only merchants owned by the authenticated user.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Owned merchants returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantListSuccess'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+    get:
+      tags: [Merchant]
+      operationId: getMerchant
+      summary: Get an owned merchant
+      description: >-
+        `merchantId` is the merchant's UUID `id` returned by merchant creation.
+        The merchant MID is a separate business-facing identifier and is not used in this route.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Owned merchant returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MerchantNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}/close:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+    patch:
+      tags: [Merchant]
+      operationId: closeMerchant
+      summary: Close an active merchant
+      description: Closes the owned merchant and records its close time. Only ACTIVE merchants can be closed.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Merchant closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MerchantNotFound'
+        '409':
+          $ref: '#/components/responses/MerchantStatusConflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}/activate:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+    patch:
+      tags: [Merchant]
+      operationId: activateMerchant
+      summary: Activate a closed merchant
+      description: Activates the owned merchant and clears its close time. Only CLOSED merchants can be activated.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Merchant activated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MerchantSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MerchantNotFound'
+        '409':
+          $ref: '#/components/responses/MerchantStatusConflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}/api-keys:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+    post:
+      tags: [ApiKey]
+      operationId: generateApiKey
+      summary: Generate an API key
+      description: Returns the secret once. Only its hash is stored. A merchant can have only one ACTIVE key.
+      security:
+        - AccessToken: []
+      responses:
+        '201':
+          description: API key generated; securely store the secret because it cannot be retrieved again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedApiKeySuccess'
+              example:
+                success: true
+                message: API key generated successfully
+                data:
+                  id: 9819a5ee-3812-4f3d-b1cd-671d2567d410
+                  keyId: pk_live_example
+                  keySecret: secret_returned_once
+                  status: ACTIVE
+                  graceEndsAt: null
+                  revokedAt: null
+                  lastUsedAt: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MerchantNotFound'
+        '409':
+          description: An active API key already exists for this merchant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: ACTIVE_API_KEY_ALREADY_EXISTS
+                  message: An active API key already exists for this merchant
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [ApiKey]
+      operationId: listApiKeys
+      summary: List API key metadata
+      description: Secrets are not returned. Requires an active owned merchant.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: API key metadata returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeyListSuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/MerchantNotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}/api-keys/active:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+    get:
+      tags: [ApiKey]
+      operationId: getActiveApiKey
+      summary: Get active API key metadata
+      description: Secret is not returned. Requires an active owned merchant.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: Active API key metadata returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeySuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Merchant or active API key not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                merchantNotFound:
+                  value:
+                    success: false
+                    error:
+                      code: MERCHANT_NOT_FOUND
+                      message: Merchant not found
+                noActiveKey:
+                  value:
+                    success: false
+                    error:
+                      code: NO_ACTIVE_API_KEY
+                      message: No active API key exists for this merchant
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}/api-keys/rotate:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+    post:
+      tags: [ApiKey]
+      operationId: rotateApiKey
+      summary: Rotate an API key
+      description: Generates a replacement and returns its secret once. IMMEDIATELY revokes the old key; 24_HOURS gives the old key a 24-hour grace period.
+      security:
+        - AccessToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [oldKeyRevokeStrategy]
+              properties:
+                oldKeyRevokeStrategy:
+                  type: string
+                  enum: [IMMEDIATELY, 24_HOURS]
+            example:
+              oldKeyRevokeStrategy: 24_HOURS
+      responses:
+        '201':
+          description: Replacement key generated; securely store its secret because it cannot be retrieved again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedApiKeySuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Merchant or active API key not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                merchantNotFound:
+                  value:
+                    success: false
+                    error:
+                      code: MERCHANT_NOT_FOUND
+                      message: Merchant not found
+                noActiveKey:
+                  value:
+                    success: false
+                    error:
+                      code: NO_ACTIVE_API_KEY
+                      message: No active API key exists for this merchant
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/merchants/{merchantId}/api-keys/{apiKeyId}:
+    parameters:
+      - $ref: '#/components/parameters/MerchantId'
+      - name: apiKeyId
+        in: path
+        required: true
+        description: API key UUID.
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags: [ApiKey]
+      operationId: revokeApiKey
+      summary: Revoke an API key
+      description: Revokes an ACTIVE or GRACE_PERIOD key. The response never contains its secret.
+      security:
+        - AccessToken: []
+      responses:
+        '200':
+          description: API key revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKeySuccess'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Merchant or revocable API key not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                merchantNotFound:
+                  value:
+                    success: false
+                    error:
+                      code: MERCHANT_NOT_FOUND
+                      message: Merchant not found
+                keyNotFound:
+                  value:
+                    success: false
+                    error:
+                      code: API_KEY_NOT_FOUND
+                      message: API key not found for this merchant
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 components:
   securitySchemes:
     AccessToken:
@@ -371,6 +725,15 @@ components:
       schema:
         type: string
       example: refreshToken=; Path=/api/auth; Expires=Thu, 01 Jan 1970 00:00:00 GMT
+  parameters:
+    MerchantId:
+      name: merchantId
+      in: path
+      required: true
+      description: Merchant UUID `id` returned by merchant creation. This is not the merchant MID.
+      schema:
+        type: string
+        format: uuid
   responses:
     BadRequest:
       description: Request validation failed.
@@ -416,6 +779,28 @@ components:
             error:
               code: PROFILE_NOT_FOUND
               message: User profile not found
+    MerchantNotFound:
+      description: The merchant does not exist or is not owned by the authenticated user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: MERCHANT_NOT_FOUND
+              message: Merchant not found
+    MerchantStatusConflict:
+      description: Merchant is not in a state that allows the requested transition.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: MERCHANT_STATUS_CONFLICT
+              message: Only an active merchant can be closed
     InternalServerError:
       description: Unexpected database or server error.
       content:
@@ -493,7 +878,7 @@ components:
     CreateProfileRequest:
       type: object
       additionalProperties: false
-      required: [fullname, preferredLanguageCode, preferredCurrencyCode, theme]
+      required: [fullname, preferredLanguageCode, theme]
       properties:
         fullname:
           type: string
@@ -513,10 +898,6 @@ components:
           type: string
           minLength: 1
           maxLength: 10
-        preferredCurrencyCode:
-          type: string
-          minLength: 3
-          maxLength: 3
         theme:
           $ref: '#/components/schemas/UserTheme'
     UpdateProfileRequest:
@@ -542,10 +923,6 @@ components:
           type: string
           minLength: 1
           maxLength: 10
-        preferredCurrencyCode:
-          type: string
-          minLength: 3
-          maxLength: 3
         theme:
           $ref: '#/components/schemas/UserTheme'
     UserTheme:
@@ -561,7 +938,6 @@ components:
         - companyName
         - profilePictureUrl
         - preferredLanguageCode
-        - preferredCurrencyCode
         - theme
       properties:
         userId:
@@ -581,8 +957,6 @@ components:
           format: uri
         preferredLanguageCode:
           type: string
-        preferredCurrencyCode:
-          type: string
         theme:
           $ref: '#/components/schemas/UserTheme'
     ProfileSuccess:
@@ -595,6 +969,131 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/Profile'
+    MerchantStatus:
+      type: string
+      enum: [ACTIVE, SUSPENDED, CLOSED]
+    Merchant:
+      type: object
+      required: [id, mid, userId, closedAt, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Internal merchant resource ID used by Dashboard routes.
+        mid:
+          type: string
+          description: Payvo business-facing merchant identifier; not an authorization credential.
+        userId:
+          type: string
+          format: uuid
+        closedAt:
+          type: [string, 'null']
+          format: date-time
+        status:
+          $ref: '#/components/schemas/MerchantStatus'
+    MerchantSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Merchant'
+    MerchantListSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Merchant'
+    ApiKeyStatus:
+      type: string
+      enum: [ACTIVE, GRACE_PERIOD, REVOKED]
+    ApiKey:
+      type: object
+      required: [id, keyId, keySecret, status, graceEndsAt, revokedAt, lastUsedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        keyId:
+          type: string
+        keySecret:
+          type: 'null'
+          description: Secret is only returned when generated or rotated.
+        status:
+          $ref: '#/components/schemas/ApiKeyStatus'
+        graceEndsAt:
+          type: [string, 'null']
+          format: date-time
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+    GeneratedApiKey:
+      type: object
+      required: [id, keyId, keySecret, status, graceEndsAt, revokedAt, lastUsedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        keyId:
+          type: string
+        keySecret:
+          type: string
+          description: Returned only once when generated or rotated.
+        status:
+          $ref: '#/components/schemas/ApiKeyStatus'
+        graceEndsAt:
+          type: [string, 'null']
+          format: date-time
+        revokedAt:
+          type: [string, 'null']
+          format: date-time
+        lastUsedAt:
+          type: [string, 'null']
+          format: date-time
+    ApiKeySuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ApiKey'
+    GeneratedApiKeySuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GeneratedApiKey'
+    ApiKeyListSuccess:
+      type: object
+      required: [success, message, data]
+      properties:
+        success:
+          const: true
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiKey'
     ErrorResponse:
       type: object
       required: [success, error]

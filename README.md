@@ -1,6 +1,6 @@
 # Payvo
 
-Payvo is a TypeScript monorepo for the Payvo payment platform. The implemented application in this repository is the Dashboard backend: an Express API for user authentication, session management, account profiles, and account deletion. Shared workspace packages provide configuration, common schemas and auth helpers, and PostgreSQL persistence through Prisma.
+Payvo is a TypeScript monorepo for the Payvo payment platform. The implemented application in this repository is the Dashboard backend: an Express API for user authentication, session management, account profiles, account deletion, merchant management, and merchant API key management. Shared workspace packages provide configuration, common schemas and auth helpers, API key credential utilities, and PostgreSQL persistence through Prisma.
 
 ## Contents
 
@@ -23,8 +23,10 @@ Payvo is a TypeScript monorepo for the Payvo payment platform. The implemented a
 The repository is organized as a pnpm workspace. The Dashboard backend currently exposes APIs for:
 
 - Signing up, logging in, rotating refresh tokens, logging out, and reading the authenticated user.
-- Creating, reading, and updating an account profile.
+- Creating, reading, and updating an account profile with name, phone, company, profile image, preferred language, and theme settings.
 - Deleting an account by revoking its sessions and refresh tokens, soft deleting its user record, and hard deleting its profile in one transaction.
+- Creating merchants, listing and retrieving the authenticated user's merchants, and closing or reactivating them.
+- Generating, listing, retrieving, rotating, and revoking API keys for active merchants owned by the authenticated user.
 
 The workspace packages keep configuration, shared validation and authentication logic, and database access reusable across applications. More application modules can be added under `apps/` as the platform grows.
 
@@ -75,7 +77,9 @@ The router, controller, and feature classes are bound in Inversify modules. The 
 │           │   ├── core/                 # DI, cookies, middleware, helpers
 │           │   ├── modules/
 │           │   │   ├── auth/             # Signup, login, sessions, tokens, /me
-│           │   │   └── account/          # Profiles and account deletion
+│           │   │   ├── account/          # Profiles and account deletion
+│           │   │   ├── merchant/         # Merchant lifecycle and ownership
+│           │   │   └── api-key/          # Merchant API key lifecycle
 │           │   ├── app.ts                # Express app and route mounting
 │           │   └── server.ts             # HTTP listener and shutdown handling
 │           └── test/                     # Integration tests and test helpers
@@ -88,7 +92,7 @@ The router, controller, and feature classes are bound in Inversify modules. The 
 └── package.json
 ```
 
-Feature modules generally keep routes, controllers, schemas, errors, and orchestration together. The auth and account modules share the core authentication middleware and database package.
+Feature modules generally keep routes, endpoint controllers, schemas, errors, and orchestration together. The auth, account, merchant, and API key modules share the core authentication middleware and database package. API key operations are scoped to active merchants owned by the authenticated user.
 
 ## Prerequisites
 
@@ -192,7 +196,7 @@ After setting the backend and database environment files and applying migrations
 pnpm --filter @payvo/dashboard-backend dev
 ```
 
-The default address is `http://0.0.0.0:3000`. The app mounts the authentication API at `/api/auth` and the account API at `/api/account`.
+The default address is `http://0.0.0.0:3000`. The app mounts the authentication API at `/api/auth`, the account API at `/api/account`, and merchant and API key APIs at `/api/merchants`.
 
 ## Authentication overview
 
@@ -202,7 +206,7 @@ Protected requests send `Authorization: Bearer <access-token>`. Middleware verif
 
 ## API documentation
 
-The endpoint contract lives in [`docs/api/openapi.yaml`](docs/api/openapi.yaml). It documents request bodies, authentication, cookies and response headers, success bodies, status codes, and endpoint errors. The `Auth` and `Account` tags group operations by backend module. Shared response and schema definitions live under `components` in the same file; split them into referenced files if the API grows enough to make the spec difficult to navigate.
+The endpoint contract lives in [`docs/api/openapi.yaml`](docs/api/openapi.yaml). It documents request bodies, authentication, cookies and response headers, success bodies, status codes, and endpoint errors. The `Auth`, `Account`, `Merchant`, and `ApiKey` tags group operations by backend module. Shared response and schema definitions live under `components` in the same file; split them into referenced files if the API grows enough to make the spec difficult to navigate.
 
 Two viewer pages load the same OpenAPI contract:
 
@@ -241,6 +245,20 @@ The current spec is kept in one file to make review and validation simple. Its `
 | `GET` | `/api/account/profile` | Bearer access token | `200`; current user's profile. |
 | `PATCH` | `/api/account/profile` | Bearer access token | `200`; updated profile. |
 | `DELETE` | `/api/account` | Bearer access token | `200`; account deleted and refresh cookie cleared. |
+| `POST` | `/api/merchants` | Bearer access token | `201`; creates an active merchant owned by the current user. |
+| `GET` | `/api/merchants` | Bearer access token | `200`; current user's merchants. |
+| `GET` | `/api/merchants/:merchantId` | Bearer access token | `200`; owned merchant; `merchantId` is the merchant UUID `id`. |
+| `PATCH` | `/api/merchants/:merchantId/close` | Bearer access token | `200`; closes an active owned merchant. |
+| `PATCH` | `/api/merchants/:merchantId/activate` | Bearer access token | `200`; reactivates a closed owned merchant. |
+| `POST` | `/api/merchants/:merchantId/api-keys` | Bearer access token | `201`; generates an active key. The secret is returned only on generation. |
+| `GET` | `/api/merchants/:merchantId/api-keys` | Bearer access token | `200`; lists key metadata without secrets. |
+| `GET` | `/api/merchants/:merchantId/api-keys/active` | Bearer access token | `200`; returns active key metadata without its secret. |
+| `POST` | `/api/merchants/:merchantId/api-keys/rotate` | Bearer access token | `201`; generates a replacement key and applies the selected old-key strategy. |
+| `DELETE` | `/api/merchants/:merchantId/api-keys/:apiKeyId` | Bearer access token | `200`; revokes an active or grace-period key. |
+
+API key secrets are returned only when a key is generated or rotated; the database stores a hash, and later list, active-key, and revoke responses expose `keySecret: null`. Rotation accepts `IMMEDIATELY` or `24_HOURS`; the latter places the old key into a 24-hour grace period. API key endpoints require an active merchant and return `MERCHANT_NOT_FOUND` when the merchant is missing, closed, or not owned by the caller.
+
+Merchant responses contain both `id` and `mid`. Use `id` (UUID) for Dashboard resource URLs and database relationships. `mid` is Payvo's merchant-facing business identifier for payment-facing APIs, transactions, and operational references; it is not an authorization credential. Every merchant operation is scoped to the authenticated owner. Closing an already closed merchant or activating a merchant that is not closed returns `409 MERCHANT_STATUS_CONFLICT`.
 
 ## Testing
 
@@ -251,7 +269,7 @@ pnpm --filter @payvo/dashboard-backend test:unit
 pnpm --filter @payvo/dashboard-backend test:integration
 ```
 
-Unit tests use Vitest and mock external persistence where appropriate. Integration tests use Supertest against the Express app and PostgreSQL. The integration command applies test migrations and loads the backend `.env.test`; test setup clears database tables, so use a dedicated disposable database. Current integration coverage includes signup, login, refresh rotation, logout, `/me`, profile operations, and account deletion.
+Unit tests use Vitest and mock external persistence where appropriate. Integration tests use Supertest against the Express app and PostgreSQL. The integration command applies test migrations and loads the backend `.env.test`; test setup clears database tables, so use a dedicated disposable database. Current integration coverage includes signup, login, refresh rotation, logout, `/me`, profile operations, account deletion, merchant lifecycle operations, and API key generation, listing, active-key lookup, rotation, and revocation.
 
 ## Build and deployment
 
