@@ -1,3 +1,10 @@
 .vscode
+.idea
 node_modules
-.env
+.env*
+dist
+packages/database/src/generated
+.agents
+.claude
+.windsurf
+skills-lock.json
